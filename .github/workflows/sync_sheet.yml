@@ -3,30 +3,43 @@ name: Sync Google Sheet
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 * * * *'   # Every hour (was every 5 minutes)
+    - cron: '17 * * * *' # hourly, away from the busy top of the hour
+
+permissions: {}
+
+concurrency:
+  group: sync-sheet
+  cancel-in-progress: false
 
 jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: '3.10'
-          cache: 'pip'
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Run script
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install --require-hashes --no-deps -r requirements.txt
+      - name: Sync
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
-          SPREADSHEET_ID: "1HPEkoD_CGxQeNqLt_Xn98TasvV2_lrxGn7yYipRx9No"
+          SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
         run: python main.py
 
+  # GitHub turns off schedules after 60 quiet days in a public repo. That
+  # stopped this job in June 2026, so each run re-enables its own workflow.
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/sync_sheet.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
