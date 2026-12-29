@@ -3,7 +3,7 @@ name: Sync Google Sheet
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *' # hourly, away from the busy top of the hour
+    - cron: '38 * * * *' # hourly, away from the busy top of the hour
 
 permissions: {}
 
